@@ -1,52 +1,73 @@
-(function () {
-    var cards = document.querySelectorAll(".merit-card");
+$(function () {
+    var $cards = $(".merit-card");
+    var $popup = $(".contact-popup");
+    var $header = $(".header");
+    var $toggle = $(".nav-toggle");
+    var popupLock = "";
+    var menuLock = "";
 
-    if (!cards.length) {
-        return;
-    }
-
-    cards.forEach(function (card) {
-        card.querySelectorAll(".progress-bar").forEach(function (bar) {
-            var score = bar.querySelector("span");
-            var value = score ? parseFloat(score.textContent) : 0;
-
-            if (isNaN(value)) {
-                value = 0;
-            }
-
-            value = Math.max(0, Math.min(100, value));
-            bar.style.setProperty("--score", value + "%");
-        });
+    $cards.find(".progress-bar").each(function () {
+        var value = parseFloat($(this).children("span").text());
+        $(this).css("--score", (isNaN(value) ? 0 : Math.max(0, Math.min(100, value))) + "%");
     });
-
-    function play(card) {
-        card.classList.add("is-animated");
-    }
 
     if (!("IntersectionObserver" in window)) {
-        cards.forEach(play);
-        return;
+        $cards.addClass("is-animated");
+    } else {
+        var observer = new IntersectionObserver(function (entries) {
+            $.each(entries, function (_, entry) {
+                if (!entry.isIntersecting) return;
+                $(entry.target).addClass("is-animated");
+                observer.unobserve(entry.target);
+            });
+        }, { rootMargin: "0px 0px -50% 0px" });
+        $cards.each(function () { observer.observe(this); });
     }
 
-    var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-            if (!entry.isIntersecting) {
-                return;
-            }
+    function closePopup() {
+        $popup.removeClass("is-open").attr("aria-hidden", "true");
+        $("html").css("overflow", popupLock);
+    }
 
-            play(entry.target);
-            observer.unobserve(entry.target);
-        });
-    }, {
-        root: null,
-        rootMargin: "0px 0px -50% 0px",
-        threshold: 0
+    function closeMenu() {
+        $header.removeClass("is-open");
+        $toggle.attr({ "aria-expanded": "false", "aria-label": "메뉴 열기" });
+        $("html").css("overflow", menuLock);
+    }
+
+    $(".footer-contact-btn").on("click", function () {
+        popupLock = $("html").css("overflow");
+        $("html").css("overflow", "hidden");
+        $popup.addClass("is-open").attr("aria-hidden", "false");
     });
 
-    cards.forEach(function (card) {
-        observer.observe(card);
+    $popup.on("click", function (event) {
+        if (event.target === this) closePopup();
     });
-})();
+
+    $toggle.on("click", function () {
+        if ($header.hasClass("is-open")) {
+            closeMenu();
+            return;
+        }
+        menuLock = $("html").css("overflow");
+        $("html").css("overflow", "hidden");
+        $header.addClass("is-open");
+        $toggle.attr({ "aria-expanded": "true", "aria-label": "메뉴 닫기" });
+    });
+
+    $(".nav").on("click", "a", closeMenu);
+
+    $(document).on("click", function (event) {
+        if ($header.hasClass("is-open") && !$header.is(event.target) && !$header.has(event.target).length) closeMenu();
+    });
+
+    $(window).on("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        if ($popup.hasClass("is-open")) closePopup();
+        if ($header.hasClass("is-open")) closeMenu();
+    });
+});
 
 (function () {
     var section = document.querySelector(".about-sec");
@@ -626,97 +647,3 @@
     });
 })();
 
-(function () {
-    var openBtn = document.querySelector(".footer-contact-btn");
-    var popup = document.querySelector(".contact-popup");
-
-    if (!openBtn || !popup) {
-        return;
-    }
-
-    var scrollLock = "";
-
-    function openPopup() {
-        scrollLock = document.documentElement.style.overflow;
-        document.documentElement.style.overflow = "hidden";
-        popup.classList.add("is-open");
-        popup.setAttribute("aria-hidden", "false");
-    }
-
-    function closePopup() {
-        popup.classList.remove("is-open");
-        popup.setAttribute("aria-hidden", "true");
-        document.documentElement.style.overflow = scrollLock;
-    }
-
-    openBtn.addEventListener("click", openPopup);
-
-    popup.addEventListener("click", function (event) {
-        if (event.target === popup) {
-            closePopup();
-        }
-    });
-
-    window.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && popup.classList.contains("is-open")) {
-            closePopup();
-        }
-    });
-})();
-
-(function () {
-    var header = document.querySelector(".header");
-    var toggle = document.querySelector(".nav-toggle");
-    var nav = document.querySelector(".nav");
-
-    if (!header || !toggle || !nav) {
-        return;
-    }
-
-    var scrollLock = "";
-
-    function openMenu() {
-        scrollLock = document.documentElement.style.overflow;
-        document.documentElement.style.overflow = "hidden";
-        header.classList.add("is-open");
-        toggle.setAttribute("aria-expanded", "true");
-        toggle.setAttribute("aria-label", "메뉴 닫기");
-    }
-
-    function closeMenu() {
-        header.classList.remove("is-open");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "메뉴 열기");
-        document.documentElement.style.overflow = scrollLock;
-    }
-
-    toggle.addEventListener("click", function () {
-        if (header.classList.contains("is-open")) {
-            closeMenu();
-        } else {
-            openMenu();
-        }
-    });
-
-    nav.addEventListener("click", function (event) {
-        if (event.target.closest("a")) {
-            closeMenu();
-        }
-    });
-
-    document.addEventListener("click", function (event) {
-        if (!header.classList.contains("is-open")) {
-            return;
-        }
-
-        if (!header.contains(event.target)) {
-            closeMenu();
-        }
-    });
-
-    window.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && header.classList.contains("is-open")) {
-            closeMenu();
-        }
-    });
-})();
